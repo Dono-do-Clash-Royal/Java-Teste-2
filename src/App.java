@@ -104,10 +104,23 @@ public class App {
                             <a href="/clientes">Abrir</a>
                         </div>
 
+
                         <div class="card">
                             <h3>+ Novo Cliente</h3>
                             <p>Adicionar novo registo</p>
                             <a href="/novo">Criar</a>
+                        </div>
+
+                        <div class="card">
+                            <h3>Ver Lista de Animais</h3>
+                            <p>Consultar lista completa</p>
+                            <a href="/animais">Abrir</a>
+                        </div>
+
+                        <div class="card">
+                            <h3>Inserir/Novo Animal</h3>
+                            <p>Adicionar novo registo</p>
+                            <a href="/novoanimal">Criar</a>
                         </div>
 
                     </div>
@@ -173,6 +186,7 @@ public class App {
                         <tr>
                             <th>ID</th>
                             <th>Nif</th>
+                            <th>pais</th>
                             <th>Nome</th>
                             <th>Email</th>
                             <th>Telefone</th>
@@ -193,6 +207,7 @@ public class App {
 
                 while (rs.next()) {
                     int id = rs.getInt("id");
+                    String pais = rs.getString("pais");
                     String nome = rs.getString("nome");
                     String email = rs.getString("email");
                     String telefone = rs.getString("telefone");
@@ -200,6 +215,7 @@ public class App {
 
                     html.append("<tr>");
                     html.append("<td>").append(id).append("</td>");
+                    html.append("<td>").append(pais).append("</td>");
                     html.append("<td>").append(nifx).append("</td>");
                     html.append("<td>").append(nome).append("</td>");
                     html.append("<td>").append(email).append("</td>");
@@ -234,8 +250,85 @@ public class App {
 
 
 
+        //// LISTA Animais
+        server.createContext("/animais", exchange -> {
+
+            StringBuilder html = new StringBuilder();
+
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            table { border-collapse: collapse; width: 100%; }
+                            th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+                            th { background-color: #f4f4f4; }
+                            a { text-decoration: none; margin-right: 10px; }
+                        </style>
+                    </head>
+                    <body>
+                    <h2>Lista de Animais</h2>
+                    <a href='/novoanimal'>+ Novo Animal</a><br><br>
+
+                    <table>
+                        <tr>
+                            <th>ID</th>
+                            <th>numeroCA </th>
+                            <th>nomeAnimal </th>
+                            <th>dataNascimento </th>
+                            <th>Ações</th>
+                        </tr>
+                """);             
+
+            Connection con = LigacaoBD.ligar();
+
+            if (con == null) {
+                System.out.println("Erro: ligação falhou!");
+                return;
+            }   
+
+            try {
+                Statement st = con.createStatement();
+                ResultSet rs = st.executeQuery("SELECT * FROM animais");
+
+                while (rs.next()) {
+                    int id = rs.getInt("id");
+                    String numeroCA = rs.getString("numeroCA");
+                    String nomeAnimal = rs.getString("nomeAnimal");
+                    String dataNascimento = rs.getString("dataNascimento");
 
 
+                    html.append("<tr>");
+                    html.append("<td>").append(id).append("</td>");
+                    html.append("<td>").append(numeroCA).append("</td>");
+                    html.append("<td>").append(nomeAnimal).append("</td>");
+                    html.append("<td>").append(dataNascimento).append("</td>");
+
+                    html.append("<td>");
+                    html.append("<a href='/editar?id=").append(id).append("'>Editar</a>");
+                    html.append("<a href='/apagar?id=").append(id)
+                        .append("' onclick=\"return confirm('Eliminar animal?')\">Apagar</a>");
+                    html.append("</td>");
+
+                    html.append("</tr>");
+                }
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+            html.append("""
+                </table>
+                </body>
+                </html>
+            """);
+
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, html.toString().getBytes().length);
+            exchange.getResponseBody().write(html.toString().getBytes());
+            exchange.close();
+
+        }); 
 
 
 
@@ -278,6 +371,9 @@ public class App {
                     Nome:
                     <input name='nome' required>
 
+                    País:
+                    <input name='pais' required>
+
                     Email:
                     <input name='email' type='email' required>
 
@@ -297,7 +393,51 @@ public class App {
             exchange.close();
         }); 
 
+        // FORM NOVO ANIMAL
+        server.createContext("/novoanimal", exchange -> {
 
+            StringBuilder html = new StringBuilder();
+
+            html.append("""
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <style>
+                        body { font-family: Arial; }
+                        form { width: 300px; }
+                        input { width: 100%; padding: 8px; margin-bottom: 10px; }
+                        button { padding: 8px 12px; }
+                        a { text-decoration: none; }
+                    </style>
+                </head>
+                <body>
+
+                <h2>Novo Animal</h2>
+
+                <a href='/animais'>← Voltar à lista</a><br><br>
+
+                <form method='POST' action='/guardaranimal'>
+                    Número CA:
+                    <input name='numeroCA' required>
+
+                    nomeAnimal :
+                    <input name='nomeAnimal' required>
+
+                    dataNascimento :
+                    <input name='dataNascimento' required>
+
+                    <button type='submit'>guardar</button>
+                </form>
+
+                </body>
+                </html>
+            """);
+
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, html.toString().getBytes().length);
+            exchange.getResponseBody().write(html.toString().getBytes());
+            exchange.close();
+        }); 
 
 
 
@@ -326,6 +466,7 @@ public class App {
                 String[] params = body.split("&");
 
                 String nif = "";
+                String pais = "";
                 String nome = "";
                 String email = "";
                 String telefone = "";
@@ -339,6 +480,7 @@ public class App {
 
                         switch (key) {
                             case "nif": nif = value; break;
+                            case "pais": pais = value; break;
                             case "nome": nome = value; break;
                             case "email": email = value; break;
                             case "telefone": telefone = value; break;
@@ -352,13 +494,15 @@ public class App {
                     throw new Exception("Ligação à BD falhou!");
                 }
 
-                String sql = "INSERT INTO clientes(nome,nif,email,telefone) VALUES (?,?,?,?)";
+                String sql = "INSERT INTO clientes(nome,nif,email,telefone,pais) VALUES (?,?,?,?,?)";
                 PreparedStatement ps = con.prepareStatement(sql);
 
                 ps.setString(1, nome);
                 ps.setString(2, nif);
                 ps.setString(3, email);
                 ps.setString(4, telefone);
+                ps.setString(5, pais);
+
 
                 ps.executeUpdate();
 
@@ -411,7 +555,104 @@ public class App {
         });
 
 
+       // GUARDAR NOVO Animal
+        server.createContext("/guardaranimal", exchange -> {
 
+            if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+
+            StringBuilder html = new StringBuilder();
+
+            try {
+                // Ler body
+                String body = new String(exchange.getRequestBody().readAllBytes(), "UTF-8");
+
+                String[] params = body.split("&");
+
+                String numeroCA = "";
+                String nomeAnimal = "";
+                String dataNascimento = "";
+
+                for (String p : params) {
+                    String[] kv = p.split("=");
+
+                    if (kv.length == 2) {
+                        String key = kv[0];
+                        String value = java.net.URLDecoder.decode(kv[1], "UTF-8");
+
+                        switch (key) {
+                            case "numeroCA": numeroCA = value; break;
+                            case "nomeAnimal": nomeAnimal = value; break;
+                            case "dataNascimento": dataNascimento = value; break;
+                        }
+                    }
+                }
+
+                Connection con = LigacaoBD.ligar();
+
+                if (con == null) {
+                    throw new Exception("Ligação à BD falhou!");
+                }
+
+                String sql = "INSERT INTO animais(numeroCA,nomeAnimal,dataNascimento) VALUES (?,?,?)";
+                PreparedStatement ps = con.prepareStatement(sql);
+
+                ps.setString(1, numeroCA);
+                ps.setString(2, nomeAnimal);
+                ps.setString(3, dataNascimento);
+
+
+                ps.executeUpdate();
+
+                ps.close();
+                con.close();
+
+                // HTML de sucesso 
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            body { font-family: Arial; }
+                            a { text-decoration: none; }
+                        </style>
+                    </head>
+                    <body>
+
+                    <h2>:-) Animal guardado com sucesso!</h2>
+
+                    <a href='/animais'>Ver lista</a><br><br>
+                    <a href='/novoanimal'>Inserir novo animal</a>
+
+                    </body>
+                    </html>
+                """);
+
+            } catch (Exception e) {
+                e.printStackTrace();
+
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                    </head>
+                    <body>
+
+                    <h2>!! Erro ao guardar animal!</h2>
+                    <a href='/novoanimal'>Voltar</a>
+
+                    </body>
+                    </html>
+                """);
+            }
+
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, html.toString().getBytes().length);
+            exchange.getResponseBody().write(html.toString().getBytes());
+            exchange.close();
+        });
 
 
 
@@ -458,7 +699,7 @@ public class App {
                 String nome = rs.getString("nome");
                 String email = rs.getString("email");
                 String telefone = rs.getString("telefone");
-
+                String pais = rs.getString("pais");
                 html.append("""
                     <html>
                     <head>
@@ -483,6 +724,7 @@ public class App {
                 html.append("Nome:<input name='nome' value='").append(nome).append("' required>");
                 html.append("Email:<input name='email' value='").append(email).append("' required>");
                 html.append("Telefone:<input name='telefone' value='").append(telefone).append("'>");
+                html.append("País:<input name='pais' value='").append(pais).append("'>");
 
                 html.append("""
                     <button type='submit'>Atualizar</button>
@@ -545,6 +787,7 @@ public class App {
                 String[] params = body.split("&");
 
                 String idStr = "";
+                String pais = "";
                 String nome = "";
                 String email = "";
                 String telefone = "";
@@ -561,6 +804,7 @@ public class App {
                             case "nome": nome = value; break;
                             case "email": email = value; break;
                             case "telefone": telefone = value; break;
+                            case "pais": pais = value; break;
                         }
                     }
                 }
@@ -573,13 +817,14 @@ public class App {
                     throw new Exception("Ligação à BD falhou!");
                 }
 
-                String sql = "UPDATE clientes SET nome=?, email=?, telefone=? WHERE id=?";
+                String sql = "UPDATE clientes SET nome=?, email=?, telefone=?, pais=? WHERE id=?";
                 PreparedStatement ps = con.prepareStatement(sql);
 
                 ps.setString(1, nome);
                 ps.setString(2, email);
                 ps.setString(3, telefone);
-                ps.setInt(4, id);
+                ps.setString(4, pais);
+                ps.setInt(5, id);
 
                 ps.executeUpdate();
 
