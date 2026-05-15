@@ -305,8 +305,8 @@ public class App {
                     html.append("<td>").append(dataNascimento).append("</td>");
 
                     html.append("<td>");
-                    html.append("<a href='/editar?id=").append(id).append("'>Editar</a>");
-                    html.append("<a href='/apagar?id=").append(id)
+                    html.append("<a href='/editaranimal?id=").append(id).append("'>Editar</a>");
+                    html.append("<a href='/apagaranimal?id=").append(id)
                         .append("' onclick=\"return confirm('Eliminar animal?')\">Apagar</a>");
                     html.append("</td>");
 
@@ -765,6 +765,100 @@ public class App {
 
 
 
+        // FORM EDITAR ANIMAL
+        server.createContext("/editaranimal", exchange -> {
+
+            StringBuilder html = new StringBuilder();
+
+            try {
+                String query = exchange.getRequestURI().getQuery();
+
+                if (query == null || !query.contains("id=")) {
+                    throw new Exception("ID inválido");
+                }
+
+                int id = Integer.parseInt(query.split("=")[1]);
+
+                Connection con = LigacaoBD.ligar();
+
+                if (con == null) {
+                    throw new Exception("Ligação à BD falhou!");
+                }
+
+                String sql = "SELECT * FROM animais WHERE id=?";
+                PreparedStatement ps = con.prepareStatement(sql);
+                ps.setInt(1, id);
+
+                ResultSet rs = ps.executeQuery();
+
+                if (!rs.next()) {
+                    throw new Exception("Animal não encontrado");
+                }
+
+                String numeroCA = rs.getString("numeroCA");
+                String nomeAnimal = rs.getString("nomeAnimal");
+                String dataNascimento = rs.getString("dataNascimento");
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            body { font-family: Arial; }
+                            input { width: 100%; padding: 8px; margin-bottom: 10px; }
+                            form { width: 300px; }
+                        </style>
+                    </head>
+                    <body>
+
+                    <h2>Editar Animal</h2>
+
+                    <a href='/animais'>« Voltar</a><br><br>
+
+                    <form method='POST' action='/atualizaranimal'>
+                """);
+
+                html.append("<input type='hidden' name='id' value='").append(id).append("'>");
+
+                html.append("Número CA:<input name='numeroCA' value='").append(numeroCA).append("' required>");
+                html.append("Nome Animal:<input name='nomeAnimal' value='").append(nomeAnimal).append("' required>");
+                html.append("Data de Nascimento:<input name='dataNascimento' value='").append(dataNascimento).append("'>");
+
+                html.append("""
+                    <button type='submit'>Atualizar</button>
+                    </form>
+
+                    </body>
+                    </html>
+                """);
+
+                rs.close();
+                ps.close();
+                con.close();
+
+            } catch (Exception e) {
+                e.printStackTrace();
+
+                html.append("""
+                    <html>
+                    <body>
+                    <h2>!Erro ao carregar animal</h2>
+                    <a href='/animais'>Voltar</a>
+                    </body>
+                    </html>
+                """);
+            }
+
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, html.toString().getBytes().length);
+            exchange.getResponseBody().write(html.toString().getBytes());
+            exchange.close();
+        }); 
+
+
+
+
+
+
 
 
 
@@ -862,7 +956,85 @@ public class App {
 
 
 
+        // ATUALIZAR ANIMAIS
+        server.createContext("/atualizaranimal", exchange -> {
 
+            if (!exchange.getRequestMethod().equalsIgnoreCase("POST")) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+
+            try {
+                String body = new String(exchange.getRequestBody().readAllBytes(), "UTF-8");
+
+                String[] params = body.split("&");
+
+                String idStr = "";
+                String numeroCA = "";
+                String nomeAnimal = "";
+                String dataNascimento = "";
+
+                for (String p : params) {
+                    String[] kv = p.split("=");
+
+                    if (kv.length == 2) {
+                        String key = kv[0];
+                        String value = java.net.URLDecoder.decode(kv[1], "UTF-8");
+
+                        switch (key) {
+                            case "id": idStr = value; break;
+                            case "numeroCA": numeroCA = value; break;
+                            case "nomeAnimal": nomeAnimal = value; break;
+                            case "dataNascimento": dataNascimento = value; break;
+                        }
+                    }
+                }
+
+                int id = Integer.parseInt(idStr);
+
+                Connection con = LigacaoBD.ligar();
+
+                if (con == null) {
+                    throw new Exception("Ligação à BD falhou!");
+                }
+
+                String sql = "UPDATE animais SET numeroCA=?, nomeAnimal=?, dataNascimento=? WHERE id=?";
+                PreparedStatement ps = con.prepareStatement(sql);
+
+                ps.setString(1, numeroCA);
+                ps.setString(2, nomeAnimal);
+                ps.setString(3, dataNascimento);
+                ps.setInt(4, id);
+
+                ps.executeUpdate();
+
+                ps.close();
+                con.close();
+
+                // Redirect (melhor UX)
+                exchange.getResponseHeaders().add("Location", "/animais");
+                exchange.sendResponseHeaders(302, -1);
+                exchange.close();
+                return;
+
+            } catch (Exception e) {
+                e.printStackTrace();
+
+                String resp = """
+                    <html>
+                    <body>
+                    <h2>!Erro ao atualizar animal</h2>
+                    <a href='/animais'>Voltar</a>
+                    </body>
+                    </html>
+                """;
+
+                exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+                exchange.sendResponseHeaders(200, resp.getBytes().length);
+                exchange.getResponseBody().write(resp.getBytes());
+                exchange.close();
+            }
+        }); 
 
 
 
@@ -951,6 +1123,89 @@ public class App {
         });           
         
       
+
+        // ELIMINAR ANIMAL
+        server.createContext("/apagaranimal", exchange -> {
+
+            StringBuilder html = new StringBuilder();
+
+            try {
+                String query = exchange.getRequestURI().getQuery();
+
+                if (query == null || !query.contains("id=")) {
+                    throw new Exception("ID inválido");
+                }
+
+                int id = Integer.parseInt(query.split("=")[1]);
+
+                Connection con = LigacaoBD.ligar();
+
+                if (con == null) {
+                    throw new Exception("Ligação à BD falhou!");
+                }
+
+                String sql = "DELETE FROM animais WHERE id=?";
+                PreparedStatement ps = con.prepareStatement(sql);
+
+                ps.setInt(1, id);
+
+                int rows = ps.executeUpdate();
+
+                ps.close();
+                con.close();
+
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                        <style>
+                            body { font-family: Arial; }
+                            a { text-decoration: none; }
+                        </style>
+                    </head>
+                    <body>
+                """);
+
+                if (rows > 0) {
+                    html.append("""
+                        <h2>Animal apagado com sucesso!</h2>
+                        <a href='/animais'>Voltar à lista</a>
+                    """);
+                } else {
+                    html.append("""
+                        <h2>! Animal não encontrado!</h2>
+                        <a href='/animais'>Voltar</a>
+                    """);
+                }
+
+                html.append("""
+                    </body>
+                    </html>
+                """);
+
+            } catch (Exception e) {
+                e.printStackTrace();
+
+                html.append("""
+                    <html>
+                    <head>
+                        <meta charset="UTF-8">
+                    </head>
+                    <body>
+
+                    <h2>!!! Erro ao apagar animal!</h2>
+                    <a href='/animais'>Voltar</a>
+
+                    </body>
+                    </html>
+                """);
+            }
+
+            exchange.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
+            exchange.sendResponseHeaders(200, html.toString().getBytes().length);
+            exchange.getResponseBody().write(html.toString().getBytes());
+            exchange.close();
+        }); 
         
 
 
